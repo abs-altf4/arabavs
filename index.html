@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="tr" data-tema="koyu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArabaVS: masraf, kredi ve menzil karşılaştırma</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha256-V2sIX92Uh6ZaGSFTKMHghsB85b9toJtmazgG09AI2uk=" crossorigin="">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="ust">
+  <a class="logo" href="#">Araba<b>VS</b></a>
+  <div class="ust-sag">
+    <button type="button" id="pdf" class="hap">PDF kaydet</button>
+    <button type="button" id="paylas" class="hap">Linki kopyala</button>
+    <button type="button" id="tema" class="hap">Açık tema</button>
+  </div>
+</header>
+
+<div class="kahraman">
+  <p class="rozet" id="rozet"></p>
+  <h1>Hangisi cebini<br><span>daha az yakar?</span></h1>
+  <p class="alt">Etiket fiyatı hikâyenin yarısı. Şarj, yakıt, MTV, sigorta, kredi, değer kaybı ve yol masrafını yan yana gör.</p>
+  <button type="button" id="basla" class="ana-dugme">Karşılaştırmaya başla</button>
+  <div class="sahne" aria-hidden="true"><div id="kahramanArac"></div><div class="yol"></div></div>
+</div>
+
+<main>
+  <div class="rapor-baslik"><b>ArabaVS karşılaştırma raporu</b><p id="raporBilgi"></p></div>
+  <section class="kutu" id="duello">
+    <h2><em>01</em> Arabalarını seç</h2>
+    <fieldset class="filtre">
+      <legend>Olmazsa olmazların</legend>
+      <div id="filtre" class="secenekler"></div>
+      <div class="satir">
+        <label class="onay"><input id="kampanyaFiyat" type="checkbox" checked> Kampanyalı fiyatlarla hesapla</label>
+        <label class="onay"><input id="bilinmeyen" type="checkbox"> Donanım bilgisi olmayanları da göster</label>
+      </div>
+      <p id="filtreDurum" class="not" aria-live="polite"></p>
+    </fieldset>
+    <div class="araclar" id="araclar"></div>
+    <div class="satir orta"><button id="ekle" type="button" class="hap">+ Araç ekle</button></div>
+  </section>
+
+  <div class="sampiyon" id="sampiyon" aria-live="polite"></div>
+
+  <section class="kutu">
+    <h2><em>02</em> Nasıl kullanıyorsun?</h2>
+    <div class="izgara">
+      <label>Yıllık yol <output for="km"></output><input id="km" type="range" min="0" max="60000" step="1000" value="15000" data-birim="km"></label>
+      <label>Evde şarj oranı <output for="ev"></output><input id="ev" type="range" min="0" max="100" step="5" value="70" data-birim="%"></label>
+      <label>Gerçek tüketim payı <output for="pay"></output><input id="pay" type="range" min="0" max="50" step="5" value="15" data-birim="%"></label>
+      <label>Ev elektriği (TL/kWh)<input id="evFiyat" type="number" min="0" step="0.1" value="4.3"></label>
+      <label>Benzin (TL/L)<input id="benzin" type="number" min="0" step="0.1" value="72.7"></label>
+    </div>
+    <div class="satir"><label class="onay"><input id="mtv27" type="checkbox" checked> MTV'yi 2027 tahminiyle hesapla (+%27,83)</label></div>
+  </section>
+
+  <nav class="sekmeler" id="sekmeler" aria-label="Sonuç bölümleri">
+    <button type="button" data-sekme="masraf" aria-pressed="true">Yıllık masraf</button>
+    <button type="button" data-sekme="sahip" aria-pressed="false">5 yıllık gerçek maliyet</button>
+    <button type="button" data-sekme="kredi" aria-pressed="false">Kredi</button>
+    <button type="button" data-sekme="ozellik" aria-pressed="false">Özellik düellosu</button>
+    <button type="button" data-sekme="yol" aria-pressed="false">Yolculuk haritası</button>
+    <button type="button" data-sekme="kamp" aria-pressed="false">Kampanyalar</button>
+    <button type="button" data-sekme="anket" aria-pressed="false">Bana hangisi uygun?</button>
+  </nav>
+
+  <section class="kutu" data-panel="masraf">
+    <h2>Yıllık masraf</h2>
+    <p class="sonuc" id="sonuc"></p>
+    <div id="grafik"></div>
+    <div class="lejant" id="lejant"></div>
+    <div class="tablo"><table id="tablo"></table></div>
+  </section>
+
+  <section class="kutu" data-panel="sahip" hidden>
+    <h2>5 yıllık gerçek maliyet</h2>
+    <div class="izgara">
+      <label>Elektrikli yıllık değer kaybı (%)<input id="kayipEv" type="number" min="0" max="50" value="12"></label>
+      <label>Benzinli/hibrit yıllık değer kaybı (%)<input id="kayipBenzin" type="number" min="0" max="50" value="10"></label>
+      <label>Elektrikli yıllık bakım (TL)<input id="bakimEv" type="number" min="0" step="500" value="8000"></label>
+      <label>Benzinli/hibrit yıllık bakım (TL)<input id="bakimBenzin" type="number" min="0" step="500" value="15000"></label>
+    </div>
+    <p class="sonuc" id="sahipSonuc"></p>
+    <div id="sahipGrafik"></div>
+    <div class="tablo"><table id="sahipTablo"></table></div>
+    <p class="not">Değer kaybı ve bakım rakamları varsayımdır, piyasa verisi değildir; kendi tahmininizi girin. Fiyatlar bugünkü TL ile; enflasyon, kredi faizi, lastik ve MTV'nin yaşla düşmesi hariç.</p>
+  </section>
+
+  <section class="kutu" data-panel="kredi" hidden>
+    <h2>Kredi hesabı</h2>
+    <div class="izgara">
+      <label>Peşinat (TL)<input id="pesinat" type="number" min="0" step="50000" value="1000000"></label>
+      <label>Vade (ay)<input id="vade" type="number" min="1" max="48" value="24"></label>
+      <label>Aylık faiz (%)<input id="faiz" type="number" min="0" step="0.05" value="3.78"></label>
+    </div>
+    <div class="satir">
+      <label class="onay"><input id="kampanya" type="checkbox" checked> Togg V2 faizsiz kredisini uygula (300.000 TL, 10 ay)</label>
+      <label class="onay"><input id="bddk" type="checkbox" checked> BDDK kredi sınırlarını uygula</label>
+    </div>
+    <div class="tablo"><table id="krediTablo"></table></div>
+    <p class="not">%3,78 Aralık 2026 başındaki ortalama aylık orandır (Hesapkurdu); bankanızın teklifini girin. Faize %15 KKDF ve %15 BSMV eklenir.
+    Yüksek BDDK sınırları yalnızca Türkiye'de üretilen tam elektrikli araçlar içindir; ithal elektrikliler dahil diğerlerinde 2.000.000 TL üstüne taşıt kredisi verilmez.</p>
+  </section>
+
+  <section class="kutu" data-panel="ozellik" hidden>
+    <h2>Özellik düellosu</h2>
+    <div id="radar"></div>
+    <div class="tablo"><table id="ozellikTablo"></table></div>
+    <p class="not">★ satırdaki en iyi değer. Şarj süresi çoğunlukla %10-80 içindir; Togg %20-80, Renault 5 %15-80 verir. Radar, her ölçütü listedeki tüm araçlara göre puanlar. Satın almadan önce özellikleri üreticiden teyit edin.</p>
+  </section>
+
+  <section class="kutu" data-panel="yol" hidden>
+    <h2>Yolculuk haritası</h2>
+    <div class="izgara">
+      <label>Nereden<select id="nereden"></select></label>
+      <label>Nereye<select id="nereye"></select></label>
+      <label>Haritadaki araç<select id="yolArac"></select></label>
+      <label>Otoyolda ek tüketim (%)<input id="otoyol" type="number" min="0" step="5" value="25"></label>
+    </div>
+    <p class="sonuc" id="yolSonuc"></p>
+    <div id="harita"></div>
+    <div class="tablo"><table id="yolTablo"></table></div>
+    <p class="not">Yola %100 şarjla (evde) çıkılır, %10'da durulur, %80'e kadar şarj edilir. Haritadaki noktalar şarj gereken yaklaşık yerlerdir; gerçek istasyon konumu değildir.</p>
+  </section>
+
+  <section class="kutu" data-panel="kamp" hidden>
+    <h2>Kampanyalar</h2>
+    <div class="tablo"><table id="kampanyaTablo"></table></div>
+    <ul id="finansman" class="finansman"></ul>
+    <p class="not">Kampanyalar 7 Aralık 2026 tarihlidir; stok, model yılı ve süre koşulu olabilir. Bayiden teyit edin.</p>
+  </section>
+
+  <section class="kutu" data-panel="anket" hidden>
+    <h2>Bana hangisi uygun?</h2>
+    <div class="izgara">
+      <label>Bütçe (TL)<input id="butce" type="number" min="0" step="100000" value="2500000"></label>
+      <label>Gövde tipi<select id="govde"><option value="">Fark etmez</option><option>SUV</option><option>Sedan</option><option>Hatchback</option></select></label>
+      <label>Evde veya işte şarj imkânı<select id="sarjVar"><option value="evet">Var</option><option value="hayir">Yok</option></select></label>
+      <label>Uzun yol sıklığı<select id="uzunYol"><option value="0">Nadiren</option><option value="1">Ayda bir</option><option value="2">Her hafta</option></select></label>
+      <label>En önemlisi<select id="oncelik"><option value="masraf">Düşük masraf</option><option value="bagaj">Geniş bagaj</option><option value="hiz">Performans</option><option value="ncap">Güvenlik</option></select></label>
+    </div>
+    <fieldset class="filtre">
+      <legend>Olmazsa olmazların</legend>
+      <div id="anketFiltre" class="secenekler"></div>
+      <label class="onay"><input type="checkbox" data-ayna="bilinmeyen"> Donanım bilgisi olmayanları da göster</label>
+      <p id="anketDurum" class="not" aria-live="polite"></p>
+    </fieldset>
+    <div class="oneriler" id="oneriler"></div>
+  </section>
+
+  <footer>
+    <p>Veriler 7 Aralık 2026'da derlendi; canlı güncellenmez. Trafik sigortası ve kasko kaba tahmindir; kendi teklifinizi girin.
+    Tüketim değerleri ile bazı teknik özellikler, motor güçleri ve ÖTV oranları doğrulanmadı. MTV ikincil kaynaklardan alındı. Çizimler temsilidir.</p>
+    <p class="satir">Kaynaklar:
+      <a href="https://www.yeniankara.com.tr/otomotiv/togg-aralik-2026-fiyat-listesi-t10x-ve-t10f-fiyatlari-ne-kadar-192659" target="_blank" rel="noopener">Togg</a>
+      <a href="https://www.webtekno.com/tesla-aralik-2026-fiyat-listesi-h230035.html" target="_blank" rel="noopener">Tesla</a>
+      <a href="https://www.gzt.com/teknoloji/byd-fiyat-listesi-aralik-2026-seal-tang-fiyat-4285705" target="_blank" rel="noopener">BYD</a>
+      <a href="https://www.webtekno.com/renault-aralik-2026-fiyat-listesi-h229720.html" target="_blank" rel="noopener">Renault</a>
+      <a href="https://www.webtekno.com/hyundai-aralik-2026-fiyat-listesi-h229855.html" target="_blank" rel="noopener">Hyundai</a>
+      <a href="https://www.webtekno.com/toyota-aralik-2026-fiyat-listesi-h229723.html" target="_blank" rel="noopener">Toyota</a>
+      <a href="https://www.webtekno.com/fiat-aralik-2026-fiyat-listesi-h229858.html" target="_blank" rel="noopener">Fiat</a>
+      <a href="https://otodexa.ai/markalar/mg" target="_blank" rel="noopener">MG</a>
+      <a href="https://www.webtekno.com/volkswagen-aralik-2026-fiyat-listesi-h230086.html" target="_blank" rel="noopener">Volkswagen</a>
+      <a href="https://www.webtekno.com/skoda-aralik-2026-fiyat-listesi-h229973.html" target="_blank" rel="noopener">Skoda</a>
+      <a href="https://www.gzt.com/teknoloji/dacia-fiyat-listesi-aralik-2026-yeni-jogger-logan-sandero-stepway-sandero-striker-fiyat-listesi-4286124" target="_blank" rel="noopener">Dacia</a>
+      <a href="https://www.webtekno.com/citroen-aralik-2026-fiyat-listesi-h229997.html" target="_blank" rel="noopener">Citroen</a>
+      <a href="https://www.aksamhaberleri.com.tr/haber/29285511/opel-aralik-2026-fiyat-listesi-corsa-1535000-tlden-basliyor" target="_blank" rel="noopener">Opel</a>
+      <a href="https://www.cnbce.com/otomotiv/kia-aralik-2026-fiyat-listesi-aciklandi-300-bin-tlye-varan-indirim-ve-kampanyalar-g43260" target="_blank" rel="noopener">Kia</a>
+      <a href="https://www.gzt.com/teknoloji/chery-fiyat-aralik-haziran-2026-tiggo-7-tiggo-8-4286152" target="_blank" rel="noopener">Chery</a>
+      <a href="https://www.birgun.net/haber/peugeot-aralik-2026-kampanyali-otomobil-fiyat-listesi-aciklandi-750233" target="_blank" rel="noopener">Peugeot</a>
+      <a href="https://www.gzt.com/teknoloji/ford-fiyat-listesi-aralik-2026-capriexplorer-puma-puma-gen-e-kuga-4286458" target="_blank" rel="noopener">Ford</a>
+      <a href="https://www.webtekno.com/aralik-2026-honda-fiyat-listesi-h229753.html" target="_blank" rel="noopener">Honda</a>
+      <a href="https://www.gzt.com/teknoloji/nissan-fiyat-listesi-aralik-2026-qashqai-qashqai-e-power-juke-x-trail-townstar-ve-primastar-fiyat-listesi-4285388" target="_blank" rel="noopener">Nissan</a>
+      <a href="https://www.webtekno.com/seat-aralik-2026-fiyat-listesi-h229814.html" target="_blank" rel="noopener">Seat</a>
+      <a href="https://www.aksamhaberleri.com.tr/haber/29268916/cupra-aralik-2026-fiyat-listesi-leon-formentor-ve-terramar-kac-lira" target="_blank" rel="noopener">Cupra</a>
+      <a href="https://www.webtekno.com/aralik-2026-audi-fiyat-listesi-h229735.html" target="_blank" rel="noopener">Audi</a>
+      <a href="https://www.webtekno.com/bmw-aralik-2026-fiyat-listesi-h229807.html" target="_blank" rel="noopener">BMW</a>
+      <a href="https://www.webtekno.com/mercedes-benz-aralik-2026-fiyat-listesi-h229984.html" target="_blank" rel="noopener">Mercedes</a>
+      <a href="https://www.gzt.com/teknoloji/volvo-fiyat-listesi-aralik-2026-ex30-ex40-ec40-v60-xc60-es90-xc90-4286459" target="_blank" rel="noopener">Volvo</a>
+      <a href="https://www.webtekno.com/mini-aralik-2026-fiyat-listesi-h229861.html" target="_blank" rel="noopener">MINI</a>
+      <a href="https://otodexa.ai/markalar/suzuki" target="_blank" rel="noopener">Suzuki</a>
+      <a href="https://www.sifirfiyatlar.com/markalar/ds-automobiles" target="_blank" rel="noopener">Jeep, DS</a>
+      <a href="https://www.webtekno.com/alfa-romeo-aralik-2026-fiyat-listesi-belli-h230038.html" target="_blank" rel="noopener">Alfa Romeo</a>
+      <a href="https://www.omodajaecoo.com.tr/fiyat-listesi/" target="_blank" rel="noopener">Omoda Jaecoo</a>
+      <a href="https://www.webtekno.com/kgm-ssangyong-aralik-2026-fiyat-listesi-h229802.html" target="_blank" rel="noopener">KGM</a>
+      <a href="https://www.webtekno.com/land-rover-aralik-2026-fiyat-listesi-h230032.html" target="_blank" rel="noopener">Land Rover</a>
+      <a href="https://antalyakenthaber.com/porsche-aralik-2026-fiyat-listesi-tum-modeller-49640" target="_blank" rel="noopener">Porsche</a>
+      <a href="https://www.evmetra.com/elektrikli-arac-mtv-hesaplama" target="_blank" rel="noopener">MTV</a>
+      <a href="https://www.hesapkurdu.com/tasit-kredisi/rehber/elektrikli-arac-tasit-kredisi-sartlari" target="_blank" rel="noopener">Kredi sınırları</a>
+    </p>
+  </footer>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha256-vpYzxNhw4m+zfxz+XFp3GBZnEUAD6hYgeseFDY2ordE=" crossorigin=""></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js" integrity="sha256-WezY0rMnedJPG9Jrh8iJDyfkpueFjZk70X5Nh45tJnc=" crossorigin=""></script>
+<script src="data.js"></script>
+<script src="donanim-veri.js"></script>
+<script src="gorsel.js"></script>
+<script src="donanim.js"></script>
+<script src="uygulama.js"></script>
+<script src="yolculuk.js"></script>
+</body>
+</html>
